@@ -1,0 +1,79 @@
+# IDD Recon — publica uma release quando a versão em VERSION muda no main.
+#
+# 1. verifica a sintaxe de PHP (8.2, como no Debian 12), Python, Bash e JavaScript
+# 2. gera iddrecon-vX.Y.Z.zip (sem .github, base de dados nem sessões)
+# 3. publica a release vX.Y.Z com as notas da secção do README com essa versão
+#
+# Também se pode correr à mão em Actions › Release › Run workflow.
+# Se a release dessa versão já existir, não faz nada.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - VERSION
+      - .github/workflows/release.yml
+      - .github/scripts/build-release.sh
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Versão
+        id: ver
+        run: |
+          v="$(tr -d '[:space:]' < VERSION)"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::VERSION inválido: $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then
+            echo "A release v$v já existe — nada a fazer."
+            echo "exists=1" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: PHP 8.2
+        if: steps.ver.outputs.exists != '1'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: curl, mbstring, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Verificar sintaxe
+        if: steps.ver.outputs.exists != '1'
+        run: |
+          set -e
+          fail=0
+          while IFS= read -r -d '' f; do php -l "$f" >/dev/null || { echo "::error file=$f::erro de sintaxe PHP"; fail=1; }; done < <(find . -name '*.php' -not -path './.git/*' -print0)
+          python3 -m py_compile cli/holehe_runner.py
+          bash -n install/install.sh
+          bash -n .github/scripts/build-release.sh
+          node --check assets/app.js
+          exit $fail
+
+      - name: Gerar ZIP e notas
+        if: steps.ver.outputs.exists != '1'
+        run: bash .github/scripts/build-release.sh dist
+
+      - name: Publicar release
+        if: steps.ver.outputs.exists != '1'
+        run: |
+          v="${{ steps.ver.outputs.version }}"
+          gh release create "v$v" "dist/iddrecon-v$v.zip" \
+            --title "IDD Recon v$v" \
+            --notes-file dist/notes.md \
+            --target "${{ github.sha }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
