@@ -1,0 +1,6 @@
+# base de dados e sessões (dados da instalação)
+data/*
+!data/.keep
+# Python
+__pycache__/
+*.pyc
