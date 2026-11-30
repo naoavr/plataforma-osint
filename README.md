@@ -1,4 +1,4 @@
-# IDD Recon v1.1.2
+# IDD Recon v1.2.0
 
 Plataforma interna da IDDigital para pesquisar usernames em milhares de sites.
 Junta as bases do **WhatsMyName**, **Sherlock** e **Maigret** numa só e valida
@@ -18,7 +18,7 @@ Desde a v1.1.0 também pesquisa **emails**: Holehe (≈120 serviços) + verifica
 ## Instalação
 
 ```bash
-unzip iddrecon-v1.1.2.zip && cd iddrecon
+unzip iddrecon-v1.2.0.zip && cd iddrecon
 sudo bash install/install.sh --domain recon.exemplo.pt --email marco@iddigital.pt --admin marco [--scan-workers 2]
 ```
 
@@ -35,6 +35,21 @@ autoteste na fila (30–60 min).
 
 Extrair a versão nova e voltar a correr o mesmo comando. A pasta `data/` (base de dados SQLite)
 é mantida e migrada automaticamente.
+
+### Atualizar a partir do GitHub (v1.2.0 ou mais recente)
+
+1. No GitHub: Settings → Developer settings → Personal access tokens → **Fine-grained tokens** →
+   «Generate new token», com acesso **só a este repositório** e a permissão **Contents: Read-only**.
+2. Na plataforma: Definições → Atualizações (GitHub) → colar a chave.
+3. Em **Atualizações**: «Verificar agora» e, se houver versão nova, «Atualizar para a vX.Y.Z».
+
+A verificação também corre todos os dias (com o autoteste); quando há versão nova aparece
+«Nova versão» no topo para os admins. A instalação é feita pelo serviço `iddrecon-update`
+(root): espera que terminem as pesquisas em curso, descarrega o ZIP com a chave, confirma o
+SHA-256 e corre o `install.sh` da versão nova com as opções guardadas em `/etc/iddrecon/install.conf`.
+Numa atualização, a configuração do nginx (incluindo o HTTPS do certbot) é mantida.
+
+A primeira vez que se passa para a v1.2.0 tem de ser à mão (o serviço de atualização ainda não existe).
 
 ## Como funciona
 
@@ -93,6 +108,15 @@ runuser -u iddrecon -- php /var/www/iddrecon/cli/enqueue.php autotest      # aut
 - As regras manuais (Sites → Adicionar site) nunca são alteradas pelas sincronizações.
 
 ## Alterações
+
+- **1.2.0** — Atualizações a partir do GitHub:
+  - página «Atualizações» (admin): versão instalada, última release, notas e botão «Atualizar»
+  - repositório privado: chave de acesso (fine-grained token, só leitura) guardada nas definições
+  - ZIP verificado (tamanho, SHA-256 do GitHub, versão e caminhos) antes de instalar
+  - instalação feita como root pelo serviço `iddrecon-update`, depois de terminarem as pesquisas em curso
+  - verificação diária e aviso «Nova versão» no topo
+  - instalador: guarda as opções em `/etc/iddrecon/install.conf`; numa atualização mantém o site nginx
+    (e o HTTPS do certbot) e só volta a pedir certificado se indicar `--email`; instala `php-zip`
 
 - **1.1.2** — Segunda revisão:
   - atualização põe uma sincronização na fila (aplica logo as alterações da importação)

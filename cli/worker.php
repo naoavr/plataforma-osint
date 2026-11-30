@@ -14,6 +14,7 @@ require __DIR__ . '/../lib/bootstrap.php';
 require __DIR__ . '/../lib/Importer.php';
 require __DIR__ . '/../lib/Scan.php';
 require __DIR__ . '/../lib/Autotest.php';
+require __DIR__ . '/../lib/Updater.php';
 
 set_time_limit(0);
 $all = ['scan', 'sync', 'autotest'];
@@ -118,6 +119,10 @@ while (!$stop) {
                 if (!$ids && !$cancelled()) {
                     if (setting('email_autotest') === '1') EmailScan::autotest($log, $cancelled, $daily);
                     maintenance_purge($log);
+                    if (Updater::configured()) {
+                        $r = Updater::check();
+                        $log($r['ok'] ? ('Atualizações: última release v' . $r['version'] . ($r['newer'] ? ' — há versão nova' : ' — atualizado')) : ('Atualizações: ' . $r['error']));
+                    }
                 }
                 break;
         }

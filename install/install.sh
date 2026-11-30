@@ -9,6 +9,8 @@
 #    - cria a venv Python /opt/iddrecon-venv com o Holehe (pesquisa por email)
 #    - cria um pool PHP-FPM, um site nginx, os workers e 2 timers systemd, e o logrotate do log PHP
 #    - opcionalmente pede certificado Let's Encrypt (certbot)
+#    - cria o serviço de atualização a partir do GitHub (iddrecon-update.path/.service)
+#    - guarda as opções em /etc/iddrecon/install.conf (reutilizadas nas atualizações)
 #
 #  Uso (a partir da pasta extraída do ZIP):
 #    sudo bash install/install.sh --domain recon.exemplo.pt [--email eu@exemplo.pt] [--admin marco]
@@ -20,6 +22,9 @@
 #    --dir CAMINHO     pasta de instalação (por omissão: /var/www/iddrecon)
 #    --no-sync         não descarregar as bases de sites no fim
 #    --scan-workers N  workers de pesquisa em paralelo (por omissão: 2)
+#    --rewrite-nginx   numa atualização, volta a escrever o site nginx (perde as alterações do certbot)
+#
+#  Numa atualização, as opções não indicadas vêm de /etc/iddrecon/install.conf.
 # =============================================================================
 set -euo pipefail
 
@@ -30,16 +35,25 @@ DIR="/var/www/iddrecon"
 DO_SYNC=1
 SCAN_WORKERS=2
 APP_USER="iddrecon"
+REWRITE_NGINX=0
+EMAIL_CLI=0
+CONF=/etc/iddrecon/install.conf
+# opções da instalação anterior como valores por omissão
+if [[ -r "$CONF" ]]; then
+    # shellcheck disable=SC1090
+    . "$CONF"
+fi
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --domain) DOMAIN="$2"; shift 2 ;;
-        --email)  EMAIL="$2"; shift 2 ;;
+        --email)  EMAIL="$2"; EMAIL_CLI=1; shift 2 ;;
         --admin)  ADMIN="$2"; shift 2 ;;
         --dir)    DIR="${2%/}"; shift 2 ;;
         --no-sync) DO_SYNC=0; shift ;;
         --scan-workers) SCAN_WORKERS="$2"; shift 2 ;;
-        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
+        --rewrite-nginx) REWRITE_NGINX=1; shift ;;
+        -h|--help) sed -n '2,30p' "$0"; exit 0 ;;
         *) echo "Opção desconhecida: $1"; exit 1 ;;
     esac
 done
@@ -58,12 +72,17 @@ fi
 
 UPGRADE=0
 [[ -f "$DIR/data/iddrecon.sqlite" ]] && UPGRADE=1
+# atualização sem --domain nem install.conf: recupera o nome do site nginx existente
+if [[ $UPGRADE -eq 1 && "$DOMAIN" == "_" && -f /etc/nginx/sites-available/iddrecon ]]; then
+    d="$(awk '$1=="server_name"{gsub(";","",$2); print $2; exit}' /etc/nginx/sites-available/iddrecon)"
+    [[ -n "$d" ]] && DOMAIN="$d"
+fi
 
 # ----------------------------------------------------------------- pacotes
 c "A instalar pacotes"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q nginx php-fpm php-cli php-sqlite3 php-curl php-mbstring rsync curl ca-certificates python3 python3-venv
+apt-get install -y -q nginx php-fpm php-cli php-sqlite3 php-curl php-mbstring php-zip rsync curl unzip ca-certificates python3 python3-venv
 
 PHPV="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
 FPM_SVC="php${PHPV}-fpm"
@@ -141,8 +160,12 @@ EOF
 systemctl restart "$FPM_SVC"
 
 # --------------------------------------------------------------------- nginx
+NGINX_SITE=/etc/nginx/sites-available/iddrecon
+if [[ $UPGRADE -eq 1 && -f "$NGINX_SITE" && $REWRITE_NGINX -eq 0 ]]; then
+    c "nginx: mantém-se a configuração atual (use --rewrite-nginx para a voltar a escrever)"
+else
 c "A configurar o nginx"
-cat > /etc/nginx/sites-available/iddrecon <<EOF
+cat > "$NGINX_SITE" <<EOF
 server {
     listen 80;
     listen [::]:80;
@@ -180,7 +203,8 @@ server {
     location / { try_files \$uri \$uri/ =404; }
 }
 EOF
-ln -sf /etc/nginx/sites-available/iddrecon /etc/nginx/sites-enabled/iddrecon
+fi
+ln -sf "$NGINX_SITE" /etc/nginx/sites-enabled/iddrecon
 if [[ "$DOMAIN" == "_" && -L /etc/nginx/sites-enabled/default ]]; then
     rm -f /etc/nginx/sites-enabled/default   # evita conflito com o default_server
 fi
@@ -254,6 +278,30 @@ Persistent=true
 WantedBy=timers.target
 EOF
 
+cat > /etc/systemd/system/iddrecon-update.service <<EOF
+[Unit]
+Description=IDD Recon — atualização a partir do GitHub
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash $DIR/install/update.sh
+TimeoutStartSec=45min
+EOF
+
+cat > /etc/systemd/system/iddrecon-update.path <<EOF
+[Unit]
+Description=IDD Recon — vigia pedidos de atualização feitos na página Atualizações
+
+[Path]
+PathExists=$DIR/data/update.request
+Unit=iddrecon-update.service
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
 systemctl daemon-reload
 # cria a BD (schema) antes de arrancar os workers
 runuser -u "$APP_USER" -- php -r "require '$DIR/lib/bootstrap.php'; db();"
@@ -268,7 +316,7 @@ for u in $(systemctl list-units --all --plain --no-legend 'iddrecon-worker@scan*
     keep=0; for w in "${WORKERS[@]}"; do [[ "$u" == "$w.service" ]] && keep=1; done
     [[ $keep -eq 0 ]] && systemctl disable --now "$u" || true
 done
-systemctl enable --now "${WORKERS[@]}" iddrecon-sync.timer iddrecon-autotest.timer
+systemctl enable --now "${WORKERS[@]}" iddrecon-sync.timer iddrecon-autotest.timer iddrecon-update.path
 systemctl restart "${WORKERS[@]}"
 
 # --------------------------------------------------------------------- dados
@@ -291,11 +339,25 @@ if [[ "$USERS" == "0" ]]; then
 fi
 
 # ------------------------------------------------------------------- certbot
-if [[ -n "$EMAIL" && "$DOMAIN" != "_" ]]; then
+# na 1.ª instalação, ou numa atualização só se --email for indicado (o certificado atual mantém-se)
+if [[ -n "$EMAIL" && "$DOMAIN" != "_" && ( $UPGRADE -eq 0 || $EMAIL_CLI -eq 1 ) ]]; then
     c "A pedir certificado Let's Encrypt para $DOMAIN"
     apt-get install -y -q certbot python3-certbot-nginx
     certbot --nginx -d "$DOMAIN" --email "$EMAIL" --agree-tos --non-interactive --redirect || echo "Aviso: o certbot falhou (DNS a apontar para esta VM? porta 80 aberta?)."
 fi
+
+# opções usadas, para as atualizações automáticas (só root lê)
+mkdir -p /etc/iddrecon
+cat > "$CONF" <<EOF
+# IDD Recon — opções da instalação (escrito pelo install.sh v$VERSION)
+DOMAIN=$(printf '%q' "$DOMAIN")
+EMAIL=$(printf '%q' "$EMAIL")
+ADMIN=$(printf '%q' "$ADMIN")
+DIR=$(printf '%q' "$DIR")
+SCAN_WORKERS=$(printf '%q' "$SCAN_WORKERS")
+APP_USER=$(printf '%q' "$APP_USER")
+EOF
+chmod 600 "$CONF"
 
 c "Concluído — IDD Recon v$VERSION"
 echo "  URL:        http://${DOMAIN/_/<IP-da-VM>}/"

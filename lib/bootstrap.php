@@ -87,6 +87,8 @@ function setting_defaults(): array
         'email_autotest'   => '1',
         'retention_days'   => '180',
         'trusted_proxies'  => '',
+        'github_repo'      => 'naoavr/plataforma-osint',
+        'github_token'     => '',
         'audit_retention_days' => '365',
     ];
 }
@@ -387,4 +389,11 @@ function csv_safe($v)
 {
     if (is_string($v) && $v !== '' && strpbrk($v[0], "=+-@\t\r") !== false) return "'" . $v;
     return $v;
+}
+
+/** Há uma release mais recente (segundo a última verificação guardada)? Sem pedidos à rede. */
+function update_available_cached(): bool
+{
+    $j = json_decode(setting_raw('update_latest'), true);
+    return is_array($j) && isset($j['version']) && version_compare((string)$j['version'], APP_VERSION, '>');
 }

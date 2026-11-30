@@ -34,6 +34,10 @@ $fields = [
         'autotest_auto_disable' => ['Desativar sites que falham', 'bool', ''],
         'autotest_fail_limit'   => ['Falhas seguidas até desativar', 'number', ''],
     ],
+    'Atualizações (GitHub)' => [
+        'github_repo'  => ['Repositório', 'text', 'dono/repositório, ex.: naoavr/plataforma-osint'],
+        'github_token' => ['Chave de acesso (token)', 'password', 'Fine-grained personal access token com acesso só a este repositório e permissão «Contents: Read-only».'],
+    ],
     'Origens dos dados' => [
         'src_wmn'      => ['WhatsMyName (wmn-data.json)', 'text', ''],
         'src_sherlock' => ['Sherlock (data.json)', 'text', ''],
@@ -51,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($type === 'number') $v = (string)max(0, (int)$v);
             if ($k === 'concurrency') $v = (string)max(1, min(200, (int)$v));
             if (str_starts_with($k, 'src_') && $v !== '' && !preg_match('~^https://~', $v)) { flash("$label: tem de ser um URL https://", 'err'); continue; }
+            if ($k === 'github_repo' && $v !== '' && !preg_match('~^[\w.-]+/[\w.-]+$~', $v)) { flash("$label: use o formato dono/repositório", 'err'); continue; }
             if ($k === 'python_bin' && $v !== '' && !preg_match('~^/[\w./-]+$~', $v)) { flash("$label: caminho inválido", 'err'); continue; }
             if ($k === 'trusted_proxies' && $v !== '') {
                 $okList = true;

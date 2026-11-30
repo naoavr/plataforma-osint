@@ -19,6 +19,7 @@ function layout_header(string $title, string $active = ''): void
         'users'    => ['users.php', 'Utilizadores'],
         'settings' => ['settings.php', 'Definições'],
         'audit'    => ['audit.php', 'Auditoria'],
+        'updates'  => ['updates.php', 'Atualizações'],
     ];
     ?><!DOCTYPE html>
 <html lang="pt-PT">
@@ -46,6 +47,7 @@ function layout_header(string $title, string $active = ''): void
         <?php endif; ?>
     </nav>
     <div class="usermenu">
+        <?php if ($u['role'] === 'admin' && update_available_cached()): ?><a href="updates.php" class="pill" style="background:#3fd1ae;color:#0f1722">Nova versão</a><?php endif; ?>
         <?php if (!worker_alive('scan')): ?><span class="pill pill-err" title="O serviço iddrecon-worker@scan não está a responder">Worker parado</span><?php endif; ?>
         <a href="account.php" class="<?= $active === 'account' ? 'on' : '' ?>"><?= h($u['name'] ?: $u['username']) ?></a>
         <a href="logout.php">Sair</a>
