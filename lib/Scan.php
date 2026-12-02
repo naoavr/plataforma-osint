@@ -37,8 +37,8 @@ final class Scan
     /** Cria uma pesquisa por email. */
     public static function createEmail(string $email, array $opt, ?int $caseId, int $uid): int
     {
-        $opt = ['nopr' => !empty($opt['nopr']) ? 1 : 0];
-        $total = EmailScan::countModules((bool)$opt['nopr']);
+        $opt = ['nopr' => !empty($opt['nopr']) ? 1 : 0, 'nsfw' => !empty($opt['nsfw']) ? 1 : 0];
+        $total = EmailScan::countModules((bool)$opt['nopr'], (bool)$opt['nsfw']);
         q('INSERT INTO scans (case_id, user_id, query, type, profile, options, status, total, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [
             $caseId, $uid, $email, 'email', 'email', jenc($opt), 'queued', $total, now(),
         ]);

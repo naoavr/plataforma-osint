@@ -6,7 +6,7 @@
 #    - instala pacotes (nginx, php-fpm, php-sqlite3, php-curl, php-mbstring…)
 #    - cria o utilizador de sistema "iddrecon"
 #    - copia a aplicação para /var/www/iddrecon (preserva data/ numa atualização)
-#    - cria a venv Python /opt/iddrecon-venv com o Holehe (pesquisa por email)
+#    - cria a venv Python /opt/iddrecon-venv com o Holehe e o user-scanner (pesquisa por email)
 #    - cria um pool PHP-FPM, um site nginx, os workers e 2 timers systemd, e o logrotate do log PHP
 #    - opcionalmente pede certificado Let's Encrypt (certbot)
 #    - cria o serviço de atualização a partir do GitHub (iddrecon-update.path/.service)
@@ -113,14 +113,16 @@ chown -R "$APP_USER":"$APP_USER" "$DIR/data"
 chmod 700 "$DIR/data"
 find "$DIR/data" -type f -exec chmod 600 {} + 2>/dev/null || true
 
-# ------------------------------------------------------------- Holehe (venv)
-c "A instalar/atualizar o Holehe em /opt/iddrecon-venv"
+# --------------------------------------------- Holehe + user-scanner (venv)
+c "A instalar/atualizar o Holehe e o user-scanner em /opt/iddrecon-venv"
 VENV=/opt/iddrecon-venv
 [[ -x "$VENV/bin/python" ]] || python3 -m venv "$VENV"
 "$VENV/bin/pip" install -q --upgrade pip
 "$VENV/bin/pip" install -q --upgrade holehe 'httpx[socks]'
+"$VENV/bin/pip" install -q --upgrade 'user-scanner>=1.5.2,<2' || echo "Aviso: não consegui instalar o user-scanner (a pesquisa por email continua com o Holehe)."
 chmod -R a+rX "$VENV"
-"$VENV/bin/python" "$DIR/cli/holehe_runner.py" --list >/dev/null && echo "  Holehe OK" || echo "Aviso: o Holehe não arrancou; a pesquisa por email fica só com as verificações nativas."
+"$VENV/bin/python" "$DIR/cli/holehe_runner.py" --list >/dev/null && echo "  Holehe OK" || echo "Aviso: o Holehe não arrancou."
+"$VENV/bin/python" "$DIR/cli/userscanner_runner.py" --list >/dev/null 2>&1 && echo "  user-scanner OK" || echo "Aviso: o user-scanner não arrancou."
 
 # ------------------------------------------------------------------- PHP-FPM
 c "A configurar o pool PHP-FPM ($FPM_SVC)"

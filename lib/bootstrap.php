@@ -83,6 +83,9 @@ function setting_defaults(): array
         'python_bin'       => '/opt/iddrecon-venv/bin/python',
         'holehe_timeout'   => '10',
         'holehe_concurrency' => '20',
+        'holehe_enabled'   => '1',
+        'userscanner_enabled' => '1',
+        'email_test_known' => '',
         'hibp_api_key'     => '',
         'email_autotest'   => '1',
         'retention_days'   => '180',
@@ -342,6 +345,7 @@ function status_label(string $s): string
         'ok'        => 'OK',
         'fail'      => 'Falha',
         'untested'  => 'Por testar',
+        'unconfirmed' => 'Sem confirmação',
     ][$s] ?? $s;
 }
 

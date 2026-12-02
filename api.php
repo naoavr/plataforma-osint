@@ -20,7 +20,7 @@ switch ($a) {
         $scan = q1('SELECT * FROM scans WHERE id = ?', [(int)get('id')]);
         if (!$scan || !can_view_scan($scan)) json_out(['error' => 'Não encontrada'], 404);
         $rows = q('SELECT r.id, r.site_id, r.status, r.http_code, r.url, r.detail, r.ms, r.extra, r.category, r.name AS module,
-                          s.name, s.host, s.tags, s.rank, COALESCE(s.health, em.health) AS health, em.domain AS em_domain
+                          s.name, s.host, s.tags, s.rank, COALESCE(s.health, em.health) AS health, em.domain AS em_domain, em.label AS em_label, em.source AS em_source
                    FROM results r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN email_modules em ON em.name = r.name
                    WHERE r.scan_id = ? AND r.id > ? ORDER BY r.id LIMIT 2000', [(int)$scan['id'], (int)get('since')])->fetchAll();
         foreach ($rows as &$r) {
@@ -32,12 +32,12 @@ switch ($a) {
                 $r['name'] = $r['name'] ?? '(site removido)';
                 $r['host'] = site_host($r['host']);
             } else {
-                $r['name'] = EmailScan::NATIVE[$r['module']][0] ?? ($r['em_domain'] ?: $r['module']);
+                $r['name'] = EmailScan::NATIVE[$r['module']][0] ?? ($r['em_label'] ?: ($r['em_domain'] ?: $r['module']));
                 $r['host'] = $r['em_domain'];
-                $r['tags'] = $r['category'] ? [$r['category']] : [];
+                $r['tags'] = array_values(array_filter([$r['category'], $r['em_source'] && $r['em_source'] !== 'native' ? EmailScan::engineLabel($r['em_source']) : null]));
             }
             $r['health'] = $r['health'] ?? 'untested';
-            unset($r['em_domain']);
+            unset($r['em_domain'], $r['em_label'], $r['em_source']);
         }
         unset($r);
         json_out([

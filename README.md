@@ -1,14 +1,15 @@
-# IDD Recon v1.3.0
+# IDD Recon v1.4.0
 
 Plataforma interna da IDDigital para pesquisar usernames em milhares de sites.
 Junta as bases do **WhatsMyName**, **Sherlock** e **Maigret** numa só e valida
 diariamente cada regra para reduzir falsos positivos.
 
-Desde a v1.1.0 também pesquisa **emails**: Holehe (≈120 serviços) + verificações nativas
-(domínio/MX/SPF/DMARC, perfil Gravatar e, com chave API, Have I Been Pwned).
+Desde a v1.1.0 também pesquisa **emails**: Holehe (≈120 serviços) e, desde a v1.4.0, o
+user-scanner (≈160 serviços, mantido) + verificações nativas (domínio/MX/SPF/DMARC, perfil Gravatar
+e, com chave API, Have I Been Pwned).
 
 > Uses data from the WhatsMyName project (CC BY-SA 4.0), Sherlock (MIT) and Maigret (MIT).
-> Email checks: Holehe (GPL-3.0), executado como processo separado, sem alterações.
+> Email checks: Holehe (GPL-3.0) and user-scanner (MIT), executados como processos separados, sem alterações.
 
 ## Requisitos
 
@@ -18,13 +19,13 @@ Desde a v1.1.0 também pesquisa **emails**: Holehe (≈120 serviços) + verifica
 ## Instalação
 
 ```bash
-unzip iddrecon-v1.3.0.zip && cd iddrecon
+unzip iddrecon-v1.4.0.zip && cd iddrecon
 sudo bash install/install.sh --domain recon.exemplo.pt --email marco@iddigital.pt --admin marco [--scan-workers 2]
 ```
 
 ⚠️ O script **altera o sistema**: instala nginx, PHP-FPM e extensões, cria o utilizador
 `iddrecon`, copia a aplicação para `/var/www/iddrecon`, cria a venv `/opt/iddrecon-venv` com o
-Holehe, cria um pool PHP-FPM, o site nginx,
+Holehe e o user-scanner, cria um pool PHP-FPM, o site nginx,
 os serviços `iddrecon-worker@maint` e `iddrecon-worker@scan` (+ `@scan2`… conforme `--scan-workers`), e os timers de sincronização
 (semanal) e autoteste (diário). Com `--email` pede também certificado Let's Encrypt.
 
@@ -58,7 +59,7 @@ A primeira vez que se passa para a v1.2.0 tem de ser à mão (o serviço de atua
 | `lib/Importer.php` | Converte as 3 bases para um formato único (placeholder `{u}`) e funde-as por domínio |
 | `lib/Checker.php` | Motor `curl_multi`: pedidos em paralelo e avaliação (modos `wmn`, `status`, `message`, `redirect`) |
 | `lib/Autotest.php` | Testa cada regra com um username que existe e outro inventado; o site passa a usar a melhor regra |
-| `lib/EmailScan.php` | Pesquisa por email: corre o Holehe (`cli/holehe_runner.py`) e as verificações nativas; autoteste dos módulos com um email inventado |
+| `lib/EmailScan.php` | Pesquisa por email: corre o Holehe (`cli/holehe_runner.py`), o user-scanner (`cli/userscanner_runner.py`) e as verificações nativas; autoteste negativo (email inventado) e positivo (contas de teste) |
 | `cli/worker.php` | Worker systemd: instâncias `scan`, `scan2`… (pesquisas em paralelo) e `maint` (sincronização, autoteste e limpeza) |
 
 **Âmbitos de pesquisa**
@@ -76,7 +77,11 @@ A primeira vez que se passa para a v1.2.0 tem de ser à mão (o serviço de atua
 **Pesquisa por email**
 - escreva um email na caixa de pesquisa (o modo muda sozinho)
 - cada módulo diz se o email está registado no serviço; alguns devolvem parte do telefone/email de recuperação
-- o autoteste diário corre o Holehe com um email inventado e marca os módulos que dão falso positivo
+- o autoteste diário faz duas passagens: um email inventado (quem diz «existe» dá falso positivo) e as
+  contas de teste indicadas em Definições → Email (até 5 emails seus). Um módulo que nunca encontra
+  nenhuma conta de teste fica «Sem confirmação»; um que deixa de encontrar uma conta que encontrava
+  fica «Em falha» (regressão). Os módulos marcados como «esperado» (★) têm de encontrar uma conta de teste
+- os módulos do user-scanner que podem avisar o dono do email (recuperação de password, etc.) nunca correm
 - botão «Pesquisar username» faz a ponte para a pesquisa por username com a parte antes do @
 
 **Atrás de Cloudflare Tunnel ou de um proxy**
@@ -107,7 +112,7 @@ runuser -u iddrecon -- php /var/www/iddrecon/cli/user.php add ana user     # nov
 runuser -u iddrecon -- php /var/www/iddrecon/cli/user.php passwd marco     # mudar password
 runuser -u iddrecon -- php /var/www/iddrecon/cli/enqueue.php sync          # sincronizar já
 runuser -u iddrecon -- php /var/www/iddrecon/cli/enqueue.php autotest      # autotestar já
-/opt/iddrecon-venv/bin/pip install --upgrade holehe                          # atualizar o Holehe
+/opt/iddrecon-venv/bin/pip install --upgrade holehe 'user-scanner>=1.5.2,<2'   # atualizar os motores de email
 ```
 
 ## Notas
@@ -119,6 +124,15 @@ runuser -u iddrecon -- php /var/www/iddrecon/cli/enqueue.php autotest      # aut
 
 ## Alterações
 
+- **1.4.0** — Pesquisa por email mais fiável:
+  - segundo motor: user-scanner (MIT, mantido, ≈160 serviços); os módulos que podem avisar o dono do email nunca correm
+  - autoteste positivo com contas de teste do administrador (Definições → Email; na base de dados fica só o hash):
+    deteta os módulos que dizem sempre «não existe», que antes pareciam saudáveis
+  - novos estados: «Sem confirmação» (sem falsos positivos mas nunca encontrou uma conta real) e regressão
+    (deixou de encontrar uma conta que encontrava); módulos «esperados» (★)
+  - página Módulos de email: motor, conta de teste, filtros por estado e por motor; Holehe e user-scanner podem ser desligados
+  - opção «Incluir sites adultos» na pesquisa por email; resultados duplicados do Holehe ignorados
+  - os módulos que só tinham «OK» por não darem falsos positivos passam a «Sem confirmação» até haver contas de teste
 - **1.3.0** — Módulo de imagens:
   - pesquisa inversa (Google Lens, Yandex, Bing, TinEye) com link público temporário para imagens carregadas
   - metadados EXIF/XMP/PNG, GPS com mapa e sinais de edição/IA (software, datas, histórico XMP,

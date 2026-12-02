@@ -67,7 +67,7 @@ function layout_footer(): void
 </main>
 <footer class="footer">
     <span><?= h(APP_NAME) ?> v<?= h(APP_VERSION) ?> · IDDigital</span>
-    <span>Uses data from the WhatsMyName project (CC BY-SA 4.0), Sherlock (MIT) and Maigret (MIT). Email checks: Holehe (GPL-3.0).</span>
+    <span>Uses data from the WhatsMyName project (CC BY-SA 4.0), Sherlock (MIT) and Maigret (MIT). Email checks: Holehe (GPL-3.0) and user-scanner (MIT).</span>
 </footer>
 <script src="assets/app.js?v=<?= h(APP_VERSION) ?>"></script>
 </body>

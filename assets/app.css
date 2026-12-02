@@ -215,7 +215,7 @@ table.list .muted { color: var(--muted); }
 .badge, .pill { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .b-found, .b-ok, .b-done { background: var(--found-bg); color: var(--found); }
 .b-not_found, .b-untested, .b-cancelled, .b-queued { background: #eef1f4; color: var(--muted); }
-.b-uncertain { background: var(--warn-bg); color: var(--warn); }
+.b-uncertain, .b-unconfirmed { background: var(--warn-bg); color: var(--warn); }
 .b-error, .b-fail { background: var(--err-bg); color: var(--err); }
 .b-invalid { background: #f1eefa; color: #6646a8; }
 .b-running { background: var(--info-bg); color: var(--info); }
@@ -227,6 +227,8 @@ table.list .muted { color: var(--muted); }
 .src-sherlock { background: #f4ecdf; color: #8a5a12; }
 .src-maigret { background: #ece6f8; color: #5b3fa0; }
 .src-custom { background: var(--found-bg); color: var(--found); }
+.src-us { background: #e2f3f7; color: #1d6b80; }
+.star { color: #c8a227; font-size: 14px; }
 
 /* mensagens */
 .flash { padding: 12px 16px; border-radius: var(--radius); margin-bottom: 16px; border: 1px solid; }

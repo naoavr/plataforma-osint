@@ -4,7 +4,7 @@
  */
 declare(strict_types=1);
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 function schema_migrate(PDO $pdo): void
 {
@@ -241,6 +241,25 @@ CREATE INDEX IF NOT EXISTS idx_avatars_site ON avatars(site_id);
 SQL);
             $pdo->exec('ALTER TABLE scans ADD COLUMN avatars_status TEXT');
             $pdo->exec('ALTER TABLE scans ADD COLUMN avatars_at TEXT');
+        }
+        if ($v < 5) {
+            // v1.4.0 — segundo motor de email (user-scanner) e autoteste positivo com contas de teste
+            $pdo->exec('ALTER TABLE email_modules ADD COLUMN label TEXT');
+            $pdo->exec('ALTER TABLE email_modules ADD COLUMN expected INTEGER NOT NULL DEFAULT 0');
+            $pdo->exec('ALTER TABLE email_modules ADD COLUMN last_positive_at TEXT');
+            $pdo->exec('ALTER TABLE email_modules ADD COLUMN positive_detail TEXT');
+            $pdo->exec(<<<SQL
+CREATE TABLE IF NOT EXISTS email_known_hits (
+    module TEXT NOT NULL,
+    email_hash TEXT NOT NULL,
+    first_found TEXT,
+    last_found TEXT,
+    miss_streak INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (module, email_hash)
+);
+SQL);
+            // «OK» antigo só provava a ausência de falsos positivos: passa a «Sem confirmação» até haver contas de teste
+            $pdo->exec("UPDATE email_modules SET health = 'unconfirmed', detail = 'Sem falsos positivos; falta confirmar com contas de teste' WHERE health = 'ok' AND source <> 'native'");
         }
         $pdo->exec('PRAGMA user_version = ' . SCHEMA_VERSION);
         $pdo->commit();

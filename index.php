@@ -23,7 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $caseId = (int)post('case_id') ?: null;
     if ($caseId && !q1('SELECT id FROM cases WHERE id = ?', [$caseId])) $caseId = null;
     if ($isEmail) {
-        $id = Scan::createEmail(strtolower($query), ['nopr' => post('nopr') !== ''], $caseId, (int)$u['id']);
+        $id = Scan::createEmail(strtolower($query), ['nopr' => post('nopr') !== '', 'nsfw' => post('email_nsfw') !== ''], $caseId, (int)$u['id']);
         redirect('scan.php?id=' . $id);
     }
     $id = Scan::create($query, [
@@ -50,6 +50,7 @@ foreach (array_keys(Scan::TIERS) as $p) $profiles[$p] = Scan::countSites(['profi
 
 $cases = q('SELECT id, title FROM cases WHERE archived = 0 ORDER BY id DESC')->fetchAll();
 $emailMods = EmailScan::countModules();
+$emailEngines = array_map([EmailScan::class, 'engineLabel'], EmailScan::activeEngines());
 $preCase = (int)get('case');
 
 $recent = q('SELECT s.*, c.title AS case_title, u.username FROM scans s LEFT JOIN cases c ON c.id = s.case_id LEFT JOIN users u ON u.id = s.user_id
@@ -99,10 +100,11 @@ layout_header('Pesquisa', 'index');
             <div class="email-only" style="display:none">
                 <div class="field">
                     <label>Pesquisa por email</label>
-                    <p class="hint" style="margin-top:0"><?= $emailMods ?> módulos: <?= EmailScan::holeheAvailable() ? 'Holehe' : '<b>Holehe não instalado</b>' ?> + domínio/MX + perfil Gravatar<?= setting('hibp_api_key') !== '' ? ' + Have I Been Pwned' : ' (Have I Been Pwned: indique a chave API nas Definições)' ?>.
-                    Os módulos do Holehe verificam formulários de registo, login e recuperação de password. Não devem notificar o dono do email, mas não há garantia absoluta.</p>
+                    <p class="hint" style="margin-top:0"><?= $emailMods ?> módulos: <?= $emailEngines ? h(implode(' + ', $emailEngines)) : '<b>nenhum motor instalado</b>' ?> + domínio/MX + perfil Gravatar<?= setting('hibp_api_key') !== '' ? ' + Have I Been Pwned' : ' (Have I Been Pwned: indique a chave API nas Definições)' ?>.
+                    Os módulos verificam formulários de registo, login e recuperação de password. Os do user-scanner que podem avisar o dono nunca correm; ainda assim, não há garantia absoluta de discrição.</p>
                 </div>
                 <div class="field"><label class="check"><input type="checkbox" name="nopr" value="1"> Excluir módulos de recuperação de password (Adobe, Mail.ru, OK.ru, Samsung)</label><small>Mais discreto; estes módulos devolvem às vezes parte do telefone ou do email de recuperação.</small></div>
+                <div class="field"><label class="check"><input type="checkbox" name="email_nsfw" value="1"> Incluir sites adultos (user-scanner)</label></div>
             </div>
             <div class="user-only">
             <div class="field">

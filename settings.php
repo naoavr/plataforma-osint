@@ -22,9 +22,12 @@ $fields = [
         'audit_retention_days' => ['Apagar registos de auditoria ao fim de (dias)', 'number', '0 = nunca apagar.'],
     ],
     'Email' => [
-        'python_bin'         => ['Python da venv do Holehe', 'text', 'Por omissão: /opt/iddrecon-venv/bin/python'],
-        'holehe_timeout'     => ['Timeout por módulo (s)', 'number', ''],
+        'python_bin'         => ['Python da venv (Holehe / user-scanner)', 'text', 'Por omissão: /opt/iddrecon-venv/bin/python'],
+        'holehe_enabled'     => ['Usar o Holehe', 'bool', 'Sem releases desde 2022: vários módulos estão partidos. Os que falham ficam marcados no autoteste.'],
+        'userscanner_enabled'=> ['Usar o user-scanner', 'bool', 'Motor mantido (MIT). Os módulos que podem enviar um aviso ao dono do email nunca correm.'],
+        'holehe_timeout'     => ['Timeout por módulo (s)', 'number', 'O user-scanner usa no mínimo 12 s.'],
         'holehe_concurrency' => ['Módulos em paralelo', 'number', ''],
+        'email_test_known'   => ['Emails de teste (autoteste positivo)', 'textarea', 'Até 5 emails seus, um por linha, com contas em vários serviços. O autoteste confirma que cada módulo ainda os encontra: sem isto, um módulo que diga sempre «não existe» parece saudável. Na base de dados fica só o hash.'],
         'hibp_api_key'       => ['Chave API do Have I Been Pwned', 'password', 'Opcional (paga). Sem chave, a verificação de fugas fica desligada.'],
         'email_autotest'     => ['Autotestar módulos de email no autoteste diário', 'bool', ''],
     ],
@@ -68,6 +71,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($k === 'public_base_url' && $v !== '' && !preg_match('~^https?://[^/\s]+$~', rtrim($v, '/'))) { flash("$label: use só o endereço, ex.: https://osint.exemplo.pt", 'err'); continue; }
             if (str_starts_with($k, 'src_') && $v !== '' && !preg_match('~^https://~', $v)) { flash("$label: tem de ser um URL https://", 'err'); continue; }
             if ($k === 'github_repo' && $v !== '' && !preg_match('~^[\w.-]+/[\w.-]+$~', $v)) { flash("$label: use o formato dono/repositório", 'err'); continue; }
+            if ($k === 'email_test_known') {
+                $list = array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', $v))));
+                $bad = array_filter($list, static fn($e) => filter_var($e, FILTER_VALIDATE_EMAIL) === false);
+                if ($bad) { flash("$label: email inválido (" . (implode(', ', $bad)) . ')', 'err'); continue; }
+                if (count($list) > 5) { flash("$label: no máximo 5 emails", 'err'); continue; }
+                $v = strtolower(implode("\n", $list));
+            }
             if ($k === 'python_bin' && $v !== '' && !preg_match('~^/[\w./-]+$~', $v)) { flash("$label: caminho inválido", 'err'); continue; }
             if ($k === 'trusted_proxies' && $v !== '') {
                 $okList = true;
@@ -107,7 +117,9 @@ layout_header('Definições', 'settings');
                     </select>
                 <?php else: ?>
                     <label for="<?= $k ?>"><?= h($label) ?></label>
-                    <?php if ($type === 'password'): ?>
+                    <?php if ($type === 'textarea'): ?>
+                    <textarea name="<?= $k ?>" id="<?= $k ?>" rows="4" autocomplete="off" spellcheck="false"><?= h($val) ?></textarea>
+                    <?php elseif ($type === 'password'): ?>
                     <input type="password" name="<?= $k ?>" id="<?= $k ?>" value="" placeholder="<?= $val !== '' ? '•••••• (definida — deixe vazio para manter, «-» para apagar)' : '(não definida)' ?>" autocomplete="off">
                     <?php else: ?>
                     <input type="<?= $type ?>" name="<?= $k ?>" id="<?= $k ?>" value="<?= h($val) ?>">

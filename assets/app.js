@@ -84,7 +84,8 @@
             const shown = f ? items.filter(r => (r.name + ' ' + r.host + ' ' + (r.tags || []).join(' ')).toLowerCase().includes(f)) : items;
             if (!shown.length) { list.innerHTML = '<div class="empty">Sem resultados nesta categoria.</div>'; return; }
             const rel = r => r.health === 'ok' ? '<span class="rel rel-ok-t" title="Regra validada no último autoteste">✔ validado</span>'
-                : (r.health === 'fail' ? '<span class="rel rel-fail-t" title="A regra deste site falhou no último autoteste — confirmar manualmente">⚠ confirmar</span>' : '<span class="rel" title="Ainda não testado">· por testar</span>');
+                : (r.health === 'fail' ? '<span class="rel rel-fail-t" title="A regra deste site falhou no último autoteste — confirmar manualmente">⚠ confirmar</span>'
+                : (r.health === 'unconfirmed' ? '<span class="rel" title="O módulo não dá falsos positivos, mas nunca confirmou uma conta de teste">· sem confirmação</span>' : '<span class="rel" title="Ainda não testado">· por testar</span>'));
             list.innerHTML = '<div class="cards">' + shown.slice(0, 3000).map(r => `
                 <div class="rcard rel-${esc(r.health)}">
                     <div class="top"><span class="name" title="${esc(r.name)}">${esc(r.name)}</span>${r.status === 'found' ? rel(r) : '<span class="badge b-' + esc(r.status) + '">' + esc(r.label) + '</span>'}</div>
