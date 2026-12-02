@@ -34,9 +34,17 @@ $fields = [
         'autotest_auto_disable' => ['Desativar sites que falham', 'bool', ''],
         'autotest_fail_limit'   => ['Falhas seguidas até desativar', 'number', ''],
     ],
+    'Imagens' => [
+        'image_max_mb'        => ['Tamanho máximo por imagem (MB)', 'number', 'Até 20 MB (limite do servidor web).'],
+        'image_share_minutes' => ['Duração do link público temporário (minutos)', 'number', 'Usado pelos motores de pesquisa inversa para irem buscar uma imagem carregada.'],
+        'public_base_url'     => ['Endereço público da plataforma', 'text', 'Ex.: https://osint.naoavr.top — usado nos links temporários. Vazio = o endereço com que se acede.'],
+        'tineye_api_key'      => ['Chave da API do TinEye', 'password', 'Opcional (paga). Guarda os resultados do TinEye na imagem.'],
+        'avatars_auto'        => ['Comparar avatares automaticamente no fim de cada pesquisa de username', 'bool', 'Abre as páginas dos perfis encontrados e descarrega as fotos de perfil.'],
+        'avatar_threshold'    => ['Tolerância na comparação de imagens (0–20)', 'number', 'Diferença máxima entre hashes (em 64 bits) para considerar que é a mesma imagem. 8 é um bom valor; mais alto = mais coincidências falsas.'],
+    ],
     'Atualizações (GitHub)' => [
         'github_repo'  => ['Repositório', 'text', 'dono/repositório, ex.: naoavr/plataforma-osint'],
-        'github_token' => ['Chave de acesso (token)', 'password', 'Fine-grained personal access token com acesso só a este repositório e permissão «Contents: Read-only».'],
+        'github_token' => ['Chave de acesso (token)', 'password', 'Só para repositórios privados. Fine-grained personal access token com acesso só a este repositório e permissão «Contents: Read-only».'],
     ],
     'Origens dos dados' => [
         'src_wmn'      => ['WhatsMyName (wmn-data.json)', 'text', ''],
@@ -54,6 +62,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($type === 'password' && $v === '-') $v = '';            // "-" = apagar
             if ($type === 'number') $v = (string)max(0, (int)$v);
             if ($k === 'concurrency') $v = (string)max(1, min(200, (int)$v));
+            if ($k === 'image_max_mb') $v = (string)max(1, min(20, (int)$v));
+            if ($k === 'avatar_threshold') $v = (string)max(0, min(20, (int)$v));
+            if ($k === 'image_share_minutes') $v = (string)max(5, min(1440, (int)$v));
+            if ($k === 'public_base_url' && $v !== '' && !preg_match('~^https?://[^/\s]+$~', rtrim($v, '/'))) { flash("$label: use só o endereço, ex.: https://osint.exemplo.pt", 'err'); continue; }
             if (str_starts_with($k, 'src_') && $v !== '' && !preg_match('~^https://~', $v)) { flash("$label: tem de ser um URL https://", 'err'); continue; }
             if ($k === 'github_repo' && $v !== '' && !preg_match('~^[\w.-]+/[\w.-]+$~', $v)) { flash("$label: use o formato dono/repositório", 'err'); continue; }
             if ($k === 'python_bin' && $v !== '' && !preg_match('~^/[\w./-]+$~', $v)) { flash("$label: caminho inválido", 'err'); continue; }

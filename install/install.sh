@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  IDD Recon — instalação / atualização em Debian 12 (VM dedicada)
+#  IDD Recon — instalação / atualização em Debian 12 ou 13 (VM dedicada)
 #
 #  ATENÇÃO: este script ALTERA o sistema:
 #    - instala pacotes (nginx, php-fpm, php-sqlite3, php-curl, php-mbstring…)
@@ -61,13 +61,15 @@ done
 [[ $EUID -eq 0 ]] || { echo "Execute como root (sudo)."; exit 1; }
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 [[ -f "$SRC/lib/bootstrap.php" ]] || { echo "Não encontro a aplicação em $SRC"; exit 1; }
-VERSION="$(cat "$SRC/VERSION" 2>/dev/null || echo '?')"
+APP_VER="$(cat "$SRC/VERSION" 2>/dev/null || echo '?')"
 
 c() { echo -e "\n\033[1;32m==> $*\033[0m"; }
 
+# lido numa subshell: o /etc/os-release define variáveis (ex.: VERSION) que não podem sobrepor as nossas
 if [[ -r /etc/os-release ]]; then
-    . /etc/os-release
-    [[ "${ID:-}" == "debian" ]] || echo "Aviso: testado em Debian 12; sistema detetado: ${PRETTY_NAME:-desconhecido}"
+    OS_ID="$(. /etc/os-release; echo "${ID:-}")"
+    OS_NAME="$(. /etc/os-release; echo "${PRETTY_NAME:-desconhecido}")"
+    [[ "$OS_ID" == "debian" ]] || echo "Aviso: testado em Debian 12 e 13; sistema detetado: $OS_NAME"
 fi
 
 UPGRADE=0
@@ -82,7 +84,7 @@ fi
 c "A instalar pacotes"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q nginx php-fpm php-cli php-sqlite3 php-curl php-mbstring php-zip rsync curl unzip ca-certificates python3 python3-venv
+apt-get install -y -q nginx php-fpm php-cli php-sqlite3 php-curl php-mbstring php-zip php-gd rsync curl unzip ca-certificates python3 python3-venv
 
 PHPV="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
 FPM_SVC="php${PHPV}-fpm"
@@ -97,10 +99,10 @@ fi
 
 # ----------------------------------------------------------------- ficheiros
 if [[ $UPGRADE -eq 1 ]]; then
-    c "Atualização para v$VERSION (os dados em $DIR/data são mantidos)"
+    c "Atualização para v$APP_VER (os dados em $DIR/data são mantidos)"
     systemctl stop 'iddrecon-worker@*' 2>/dev/null || true
 else
-    c "Instalação v$VERSION em $DIR"
+    c "Instalação v$APP_VER em $DIR"
 fi
 mkdir -p "$DIR" "$DIR/data" "$DIR/data/sessions"
 rsync -a --delete --exclude 'data/' --exclude '.git' "$SRC/" "$DIR/"
@@ -135,8 +137,8 @@ pm.max_children = 10
 pm.process_idle_timeout = 30s
 php_admin_value[memory_limit] = 256M
 php_admin_value[max_execution_time] = 120
-php_admin_value[upload_max_filesize] = 2M
-php_admin_value[post_max_size] = 4M
+php_admin_value[upload_max_filesize] = 20M
+php_admin_value[post_max_size] = 24M
 php_admin_flag[expose_php] = off
 php_admin_value[session.save_path] = $DIR/data/sessions
 php_admin_value[session.gc_probability] = 1
@@ -163,6 +165,8 @@ systemctl restart "$FPM_SVC"
 NGINX_SITE=/etc/nginx/sites-available/iddrecon
 if [[ $UPGRADE -eq 1 && -f "$NGINX_SITE" && $REWRITE_NGINX -eq 0 ]]; then
     c "nginx: mantém-se a configuração atual (use --rewrite-nginx para a voltar a escrever)"
+    # única alteração ao ficheiro existente: limite de carregamento para o módulo de imagens (v1.3.0)
+    sed -i 's/client_max_body_size 4m;/client_max_body_size 24m;/' "$NGINX_SITE"
 else
 c "A configurar o nginx"
 cat > "$NGINX_SITE" <<EOF
@@ -176,7 +180,7 @@ server {
     access_log /var/log/nginx/iddrecon.access.log;
     error_log  /var/log/nginx/iddrecon.error.log;
 
-    client_max_body_size 4m;
+    client_max_body_size 24m;
     server_tokens off;
 
     add_header X-Frame-Options SAMEORIGIN always;
@@ -349,7 +353,7 @@ fi
 # opções usadas, para as atualizações automáticas (só root lê)
 mkdir -p /etc/iddrecon
 cat > "$CONF" <<EOF
-# IDD Recon — opções da instalação (escrito pelo install.sh v$VERSION)
+# IDD Recon — opções da instalação (escrito pelo install.sh v$APP_VER)
 DOMAIN=$(printf '%q' "$DOMAIN")
 EMAIL=$(printf '%q' "$EMAIL")
 ADMIN=$(printf '%q' "$ADMIN")
@@ -359,7 +363,7 @@ APP_USER=$(printf '%q' "$APP_USER")
 EOF
 chmod 600 "$CONF"
 
-c "Concluído — IDD Recon v$VERSION"
+c "Concluído — IDD Recon v$APP_VER"
 echo "  URL:        http://${DOMAIN/_/<IP-da-VM>}/"
 echo "  Workers:    systemctl status 'iddrecon-worker@*'   (${#WORKERS[@]} ativos)"
 echo "  Logs:       journalctl -u iddrecon-worker@scan -f"

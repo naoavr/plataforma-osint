@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $rows = q('SELECT j.*, us.username FROM jobs j LEFT JOIN users us ON us.id = j.created_by ORDER BY j.id DESC LIMIT 100')->fetchAll();
 $live = (bool)array_filter($rows, static fn($j) => in_array($j['status'], ['queued', 'running'], true));
-$types = ['scan' => 'Pesquisa', 'sync' => 'Sincronização', 'autotest' => 'Autoteste'];
+$types = ['scan' => 'Pesquisa', 'avatars' => 'Avatares', 'sync' => 'Sincronização', 'autotest' => 'Autoteste'];
 
 layout_header('Trabalhos', 'jobs');
 ?>
@@ -51,7 +51,7 @@ layout_header('Trabalhos', 'jobs');
         <tr>
             <td class="muted"><?= (int)$j['id'] ?></td>
             <td class="nowrap"><?= h($types[$j['type']] ?? $j['type']) ?><?= $j['type'] === 'autotest' && !empty($pl['email']) ? ' (email)' : '' ?>
-                <?php if ($j['type'] === 'scan' && !empty($pl['scan_id'])): ?> <a href="scan.php?id=<?= (int)$pl['scan_id'] ?>">#<?= (int)$pl['scan_id'] ?></a><?php endif; ?>
+                <?php if (in_array($j['type'], ['scan', 'avatars'], true) && !empty($pl['scan_id'])): ?> <a href="scan.php?id=<?= (int)$pl['scan_id'] ?>">#<?= (int)$pl['scan_id'] ?></a><?php endif; ?>
                 <?php if ($j['type'] === 'autotest' && !empty($pl['site_ids'])): ?><div class="muted"><?= count($pl['site_ids']) ?> sites</div><?php endif; ?></td>
             <td class="muted nowrap"><?= h($j['worker'] ?? '—') ?></td>
             <td><?= badge($j['status']) ?></td>

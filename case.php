@@ -63,6 +63,7 @@ layout_header('Caso: ' . $case['title'], 'cases');
     </div>
     <div class="actions">
         <a class="btn btn-primary" href="index.php?case=<?= (int)$case['id'] ?>">Nova pesquisa neste caso</a>
+        <a class="btn" href="images.php?case=<?= (int)$case['id'] ?>">Analisar imagem</a>
         <a class="btn" href="export.php?case=<?= (int)$case['id'] ?>&amp;fmt=csv">CSV</a>
         <a class="btn" href="export.php?case=<?= (int)$case['id'] ?>&amp;fmt=html" target="_blank">Relatório</a>
     </div>
@@ -86,6 +87,20 @@ layout_header('Caso: ' . $case['title'], 'cases');
                 </tr>
                 <?php endforeach; ?>
             </table></div>
+            <?php endif; ?>
+        </div>
+        <?php $caseImgs = q('SELECT * FROM images WHERE case_id = ? ORDER BY id DESC', [$case['id']])->fetchAll(); ?>
+        <div class="panel">
+            <h2>Imagens (<?= count($caseImgs) ?>) <a class="btn btn-sm" href="images.php?case=<?= (int)$case['id'] ?>">Analisar imagem</a></h2>
+            <?php if (!$caseImgs): ?><div class="empty" style="padding:12px">Sem imagens neste caso.</div><?php else: ?>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+                <?php foreach ($caseImgs as $ci): ?>
+                <a href="image.php?id=<?= (int)$ci['id'] ?>" title="<?= h($ci['filename'] ?: 'Imagem #' . $ci['id']) ?>" style="display:block;width:110px;text-align:center;color:inherit;text-decoration:none">
+                    <img src="img.php?id=<?= (int)$ci['id'] ?>" alt="" loading="lazy" style="width:110px;height:110px;object-fit:cover;border-radius:6px;border:1px solid var(--line)">
+                    <div class="muted" style="font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><?= h($ci['filename'] ?: '#' . $ci['id']) ?><?= $ci['gps_lat'] !== null ? ' · GPS' : '' ?></div>
+                </a>
+                <?php endforeach; ?>
+            </div>
             <?php endif; ?>
         </div>
         <div class="panel panel-flush">

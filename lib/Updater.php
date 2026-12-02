@@ -13,7 +13,7 @@
  *       - cli/update.php finish
  *
  * A chave (fine-grained personal access token, só leitura de "Contents" neste repositório)
- * fica nas definições, dentro de data/ (só acessível ao utilizador iddrecon).
+ * só é precisa se o repositório for privado; fica nas definições, dentro de data/.
  */
 declare(strict_types=1);
 
@@ -28,9 +28,18 @@ final class Updater
         return setting('github_repo') ?: 'naoavr/plataforma-osint';
     }
 
+    /** Repositório válido. A chave só é precisa se o repositório for privado. */
     public static function configured(): bool
     {
-        return setting('github_token') !== '' && preg_match('~^[\w.-]+/[\w.-]+$~', self::repo()) === 1;
+        return preg_match('~^[\w.-]+/[\w.-]+$~', self::repo()) === 1;
+    }
+
+    /** Cabeçalhos para a API do GitHub (com a chave, se existir). */
+    private static function headers(string $accept): array
+    {
+        $h = ['Accept: ' . $accept, 'X-GitHub-Api-Version: 2022-11-28'];
+        if (setting('github_token') !== '') $h[] = 'Authorization: Bearer ' . setting('github_token');
+        return $h;
     }
 
     /* ---------------------------------------------------------------- API */
@@ -44,11 +53,7 @@ final class Updater
             CURLOPT_TIMEOUT        => 30,
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_USERAGENT      => APP_NAME . '/' . APP_VERSION,
-            CURLOPT_HTTPHEADER     => [
-                'Authorization: Bearer ' . setting('github_token'),
-                'Accept: application/vnd.github+json',
-                'X-GitHub-Api-Version: 2022-11-28',
-            ],
+            CURLOPT_HTTPHEADER     => self::headers('application/vnd.github+json'),
         ] + Checker::httpOnlyOpts());
         if (setting('proxy') !== '') curl_setopt($ch, CURLOPT_PROXY, setting('proxy'));
         $body = curl_exec($ch);
@@ -64,8 +69,8 @@ final class Updater
         if ($err !== '') return "Sem ligação ao GitHub: $err";
         return match ($code) {
             401 => 'Chave do GitHub inválida ou expirada.',
-            403 => 'O GitHub recusou o pedido (limite de pedidos ou chave sem permissão): ' . ($j['message'] ?? ''),
-            404 => 'Repositório ou release não encontrados — confirme o nome do repositório e se a chave tem acesso a ele.',
+            403 => 'O GitHub recusou o pedido (limite de 60 pedidos/hora sem chave, ou chave sem permissão): ' . ($j['message'] ?? ''),
+            404 => 'Repositório ou release não encontrados — confirme o nome do repositório' . (setting('github_token') === '' ? ' (se for privado, indique a chave)' : ' e se a chave tem acesso a ele') . '.',
             default => "Resposta inesperada do GitHub (HTTP $code)" . (isset($j['message']) ? ': ' . $j['message'] : ''),
         };
     }
@@ -76,7 +81,7 @@ final class Updater
      */
     public static function check(): array
     {
-        if (!self::configured()) return ['ok' => false, 'error' => 'Indique o repositório e a chave do GitHub em Definições → Atualizações.'];
+        if (!self::configured()) return ['ok' => false, 'error' => 'Indique o repositório (dono/repositório) em Definições → Atualizações.'];
         [$code, $j, $err] = self::api('/releases/latest');
         setting_set('update_checked_at', now());
         if ($code !== 200 || !$j) {
@@ -205,7 +210,7 @@ final class Updater
             CURLOPT_HEADER         => false,
             CURLOPT_TIMEOUT        => 30,
             CURLOPT_USERAGENT      => APP_NAME . '/' . APP_VERSION,
-            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . setting('github_token'), 'Accept: application/octet-stream', 'X-GitHub-Api-Version: 2022-11-28'],
+            CURLOPT_HTTPHEADER     => self::headers('application/octet-stream'),
         ] + Checker::httpOnlyOpts());
         if (setting('proxy') !== '') curl_setopt($ch, CURLOPT_PROXY, setting('proxy'));
         $body = curl_exec($ch);

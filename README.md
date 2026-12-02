@@ -1,4 +1,4 @@
-# IDD Recon v1.2.0
+# IDD Recon v1.3.0
 
 Plataforma interna da IDDigital para pesquisar usernames em milhares de sites.
 Junta as bases do **WhatsMyName**, **Sherlock** e **Maigret** numa só e valida
@@ -18,7 +18,7 @@ Desde a v1.1.0 também pesquisa **emails**: Holehe (≈120 serviços) + verifica
 ## Instalação
 
 ```bash
-unzip iddrecon-v1.2.0.zip && cd iddrecon
+unzip iddrecon-v1.3.0.zip && cd iddrecon
 sudo bash install/install.sh --domain recon.exemplo.pt --email marco@iddigital.pt --admin marco [--scan-workers 2]
 ```
 
@@ -83,6 +83,16 @@ A primeira vez que se passa para a v1.2.0 tem de ser à mão (o serviço de atua
 - em Definições → «Proxies de confiança», indique o IP do proxy (ex.: `127.0.0.1` se o `cloudflared`
   corre na própria VM); o login e a auditoria passam a usar o IP real do utilizador
 
+**Imagens** (menu Imagens; não faz reconhecimento facial)
+- carregar uma foto (ou indicar o link) → metadados EXIF/XMP/PNG, GPS com mapa, sinais de edição ou de geração por IA
+- pesquisa inversa no Google Lens, Yandex, Bing e TinEye; para imagens carregadas cria-se um link público temporário
+  (por omissão 30 min) que os motores usam para ir buscar a imagem — exige que a plataforma seja acessível da Internet
+- API do TinEye (opcional, paga) guarda os resultados na imagem
+- «Comparar avatares» numa pesquisa de username: abre os perfis encontrados, descarrega as fotos de perfil e agrupa
+  as contas que usam a mesma foto (pHash/dHash); logótipos e avatares por omissão são ignorados
+- cada imagem é comparada com os avatares já obtidos ("esta foto é o avatar destas contas")
+- as descargas só vão a endereços públicos (nunca à rede interna) e as imagens ficam em `data/`, servidas com login
+
 ## Comandos úteis (no servidor)
 
 ```bash
@@ -108,6 +118,18 @@ runuser -u iddrecon -- php /var/www/iddrecon/cli/enqueue.php autotest      # aut
 - As regras manuais (Sites → Adicionar site) nunca são alteradas pelas sincronizações.
 
 ## Alterações
+
+- **1.3.0** — Módulo de imagens:
+  - pesquisa inversa (Google Lens, Yandex, Bing, TinEye) com link público temporário para imagens carregadas
+  - metadados EXIF/XMP/PNG, GPS com mapa e sinais de edição/IA (software, datas, histórico XMP,
+    IPTC DigitalSourceType, parâmetros do Stable Diffusion/ComfyUI, C2PA, miniatura recortada)
+  - API do TinEye (opcional) com resultados guardados
+  - comparação de avatares entre as contas encontradas (automática no fim de cada pesquisa de username)
+  - imagens e grupos de avatares nos casos, no histórico e nas exportações (JSON e relatório)
+  - descargas seguras: só http(s), nunca para endereços internos, tamanho limitado
+  - instalador: instala `php-gd`, limite de carregamento de 24 MB (também em instalações existentes)
+  - correções pendentes da 1.2.1: mensagens do instalador mostravam «v13 (trixie)» em Debian 13;
+    a chave do GitHub passou a ser opcional (repositório público)
 
 - **1.2.0** — Atualizações a partir do GitHub:
   - página «Atualizações» (admin): versão instalada, última release, notas e botão «Atualizar»

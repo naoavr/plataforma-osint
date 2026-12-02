@@ -89,6 +89,12 @@ function setting_defaults(): array
         'trusted_proxies'  => '',
         'github_repo'      => 'naoavr/plataforma-osint',
         'github_token'     => '',
+        'tineye_api_key'   => '',
+        'image_max_mb'     => '15',
+        'image_share_minutes' => '30',
+        'avatar_threshold' => '8',
+        'avatars_auto'     => '1',
+        'public_base_url'  => '',
         'audit_retention_days' => '365',
     ];
 }

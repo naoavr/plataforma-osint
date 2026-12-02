@@ -59,8 +59,11 @@ layout_header('Atualizações', 'updates');
     </div>
 </div>
 
+<?php if (Updater::configured() && setting('github_token') === ''): ?>
+<div class="flash flash-ok" style="background:#f3f5f8;color:var(--muted);border-color:var(--line)">Sem chave do GitHub: funciona enquanto o repositório for público (limite de 60 pedidos/hora). Se o tornar privado, indique a chave em <a href="settings.php">Definições</a>.</div>
+<?php endif; ?>
 <?php if (!Updater::configured()): ?>
-<div class="flash flash-warn">Falta a chave do GitHub. Crie um <b>fine-grained personal access token</b> em GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens, com acesso <b>só a este repositório</b> e a permissão <b>Contents: Read-only</b>. Depois cole-a em <a href="settings.php">Definições</a> → Atualizações (GitHub).</div>
+<div class="flash flash-warn">Repositório inválido. Indique-o em Definições, no formato dono/repositório.</div>
 <?php endif; ?>
 <?php if (!Updater::serviceInstalled()): ?>
 <div class="flash flash-warn">O serviço de atualização ainda não está instalado nesta máquina. Corra uma vez à mão o <code>install.sh</code> da v1.2.0 ou mais recente (altera o sistema).</div>

@@ -11,6 +11,7 @@ function layout_header(string $title, string $active = ''): void
         'index'  => ['index.php', 'Pesquisa'],
         'scans'  => ['scans.php', 'Histórico'],
         'cases'  => ['cases.php', 'Casos'],
+        'images' => ['images.php', 'Imagens'],
     ];
     $admin = [
         'sites'    => ['sites.php', 'Sites'],

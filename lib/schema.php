@@ -4,7 +4,7 @@
  */
 declare(strict_types=1);
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 function schema_migrate(PDO $pdo): void
 {
@@ -185,6 +185,62 @@ SQL);
             $pdo->exec('ALTER TABLE jobs ADD COLUMN worker TEXT');
             $pdo->exec('ALTER TABLE rules ADD COLUMN fuzzy INTEGER NOT NULL DEFAULT 0');
             $pdo->exec("UPDATE email_modules SET enabled = 0, detail = 'Desativado: duplicado do módulo nativo Gravatar' WHERE name = 'gravatar' AND source = 'holehe'");
+        }
+        if ($v < 4) {
+            // v1.3.0 — módulo de imagens (pesquisa inversa, metadados) e comparação de avatares
+            $pdo->exec(<<<SQL
+CREATE TABLE IF NOT EXISTS images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id INTEGER REFERENCES cases(id) ON DELETE SET NULL,
+    user_id INTEGER,
+    filename TEXT,
+    source_url TEXT,
+    file TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    mime TEXT,
+    size INTEGER,
+    width INTEGER,
+    height INTEGER,
+    phash TEXT,
+    dhash TEXT,
+    meta TEXT,
+    flags TEXT,
+    gps_lat REAL,
+    gps_lon REAL,
+    share_token TEXT,
+    share_expires TEXT,
+    tineye TEXT,
+    tineye_at TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_images_case ON images(case_id);
+CREATE INDEX IF NOT EXISTS idx_images_token ON images(share_token);
+
+CREATE TABLE IF NOT EXISTS avatars (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scan_id INTEGER NOT NULL REFERENCES scans(id) ON DELETE CASCADE,
+    result_id INTEGER,
+    site_id INTEGER,
+    page_url TEXT,
+    image_url TEXT,
+    file TEXT,
+    sha256 TEXT,
+    phash TEXT,
+    dhash TEXT,
+    width INTEGER,
+    height INTEGER,
+    generic INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL,
+    detail TEXT,
+    cluster INTEGER,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_avatars_scan ON avatars(scan_id);
+CREATE INDEX IF NOT EXISTS idx_avatars_site ON avatars(site_id);
+SQL);
+            $pdo->exec('ALTER TABLE scans ADD COLUMN avatars_status TEXT');
+            $pdo->exec('ALTER TABLE scans ADD COLUMN avatars_at TEXT');
         }
         $pdo->exec('PRAGMA user_version = ' . SCHEMA_VERSION);
         $pdo->commit();
